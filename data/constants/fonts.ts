@@ -1,19 +1,29 @@
-import { Oswald, Space_Grotesk, Cormorant_Garamond } from "next/font/google";
+import localFont from "next/font/local";
 
-// Only fonts the site actually uses: next/font downloads every font declared here from
-// Google Fonts at build time, so an unused one is just another download that can fail the build.
+// Fonts are bundled from app/fonts (variable woff2 files from Fontsource, SIL Open Font License)
+// instead of next/font/google, so the build never downloads anything from Google Fonts.
+// A Google Fonts download that fails or times out on the build machine fails the whole build.
 
-export const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["200", "300", "400", "500", "600", "700"],
+export const oswald = localFont({
+  src: "../../app/fonts/oswald.woff2",
+  weight: "200 700",
+  style: "normal",
+  display: "swap",
 });
 
-export const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+export const spaceGrotesk = localFont({
+  src: "../../app/fonts/space-grotesk.woff2",
+  weight: "300 700",
+  style: "normal",
+  display: "swap",
 });
 
-export const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+export const cormorant = localFont({
+  src: "../../app/fonts/cormorant-garamond.woff2",
+  weight: "300 700",
+  style: "normal",
+  display: "swap",
+  // a serif stand-in while the font loads, as next/font/google used for Cormorant
+  adjustFontFallback: "Times New Roman",
+  fallback: ["Times New Roman", "serif"],
 });
