@@ -1,23 +1,11 @@
-import { Inter, Oswald, Ubuntu, Playfair_Display, Space_Grotesk, Cormorant_Garamond } from "next/font/google";
+import { Oswald, Space_Grotesk, Cormorant_Garamond } from "next/font/google";
 
-export const inter = Inter({
-  subsets: ["latin"],
-  weight: ["100", "200", "300", "400", "500", "600", "700", "800", "900"],
-});
+// Only fonts the site actually uses: next/font downloads every font declared here from
+// Google Fonts at build time, so an unused one is just another download that can fail the build.
 
 export const oswald = Oswald({
   subsets: ["latin"],
   weight: ["200", "300", "400", "500", "600", "700"],
-});
-
-export const ubuntu = Ubuntu({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "700"],
-});
-
-export const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
 });
 
 export const spaceGrotesk = Space_Grotesk({
