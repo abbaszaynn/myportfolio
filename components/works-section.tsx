@@ -1,150 +1,175 @@
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
-import Image from "next/image";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { cormorant, spaceGrotesk } from "@/data/constants/fonts";
 import { works } from "@/data/index";
 import { ArrowUpRight, ArrowLeft, ArrowRight } from "lucide-react";
+import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook";
 
-function WorksCarousel({ projects }: { projects: typeof works }) {
-  // activeIndex can now grow infinitely positive or negative
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [radius, setRadius] = useState(300);
+type Work = (typeof works)[number];
+type FolderWork = Work & { folder: NonNullable<Work["folder"]> };
 
+// Projects with a real link and a folder of screenshots, in the order they appear in data/index.tsx.
+const projects = works.filter((w): w is FolderWork => w.link !== "/" && !!w.folder);
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function FolderShowcase() {
+  const [index, setIndex] = useState(0);
+  const [dir, setDir] = useState(1);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(sectionRef, { margin: "-30% 0px -30% 0px" });
+
+  const project = projects[index];
+  const total = projects.length;
+
+  const go = useCallback(
+    (step: number) => {
+      setDir(step);
+      setIndex((i) => (i + step + total) % total);
+    },
+    [total],
+  );
+
+  const jump = (i: number) => {
+    if (i === index) return;
+    setDir(i > index ? 1 : -1);
+    setIndex(i);
+  };
+
+  // Left and right arrow keys flip through the files while the section is on screen.
   useEffect(() => {
-    const handleResize = () => {
-      setRadius(window.innerWidth < 768 ? 180 : 320);
+    if (!inView) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "ArrowRight") go(1);
+      if (e.key === "ArrowLeft") go(-1);
     };
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inView, go]);
 
-  const handleNext = () => setActiveIndex((prev) => prev + 1);
-  const handlePrev = () => setActiveIndex((prev) => prev - 1);
-
-  // We want a perfect circle. 36 degrees * 10 items = 360 degrees.
-  const theta = 36;
-  const numWheelItems = 10;
-
-  // Create an array of 10 items by repeating the projects array
-  const wheelItems = Array.from({ length: numWheelItems }, (_, i) => projects[i % projects.length]);
-
-  // Derive the actual project data for the left column
-  const activeProjectIndex = ((activeIndex % projects.length) + projects.length) % projects.length;
-  const activeProject = projects[activeProjectIndex];
-
-  // Derive which physical DOM item on the wheel is currently active
-  const activeWheelIndex = ((activeIndex % numWheelItems) + numWheelItems) % numWheelItems;
+  const sheets = project.folder.sheets.map((s, i) => ({
+    ...s,
+    code: `Fig ${pad(i + 1)}`,
+    alt: `${project.title}: ${s.title}`,
+  }));
 
   return (
-    <div className="flex flex-col md:flex-row items-center w-full min-h-[500px] md:min-h-[600px] relative overflow-hidden py-12 md:py-0">
-
-      {/* LEFT COLUMN: Text Content */}
-      <div className="w-full md:w-1/2 flex flex-col justify-center px-4 md:px-12 z-20 h-[350px] md:h-auto">
-
-        <div className="relative h-[280px] md:h-[250px] w-full mb-6 md:mb-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeIndex}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.4, ease: "easeOut" }}
-              className="absolute inset-0"
-            >
-              <span className={`${spaceGrotesk.className} text-[10px] text-[#D4AF37] tracking-[0.3em] mb-4 block font-semibold uppercase`}>
-                {String(activeProjectIndex + 1).padStart(2, "0")} — PROJECT
-              </span>
-              <h3 className={`${cormorant.className} text-3xl md:text-4xl lg:text-5xl text-white/95 mb-4 leading-tight max-w-lg`}>
-                {activeProject.title}
-              </h3>
-              <p className={`${spaceGrotesk.className} text-[#888] text-xs md:text-sm leading-relaxed max-w-md mb-6`}>
-                {activeProject.description}
-              </p>
-              <a
-                href={activeProject.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${spaceGrotesk.className} inline-flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-white/60 hover:text-[#D4AF37] transition-colors`}
-              >
-                <span>Visit Project</span><ArrowUpRight className="w-3 h-3" />
-              </a>
-            </motion.div>
-          </AnimatePresence>
-        </div>
-
-        {/* Arrows beneath text */}
-        <div className="flex gap-8">
-          <button onClick={handlePrev} className="p-2 hover:text-[#D4AF37] transition-colors group">
-            <ArrowLeft className="w-6 h-6 text-white group-hover:text-[#D4AF37] transition-colors" strokeWidth={1.5} />
-          </button>
-          <button onClick={handleNext} className="p-2 hover:text-[#D4AF37] transition-colors group">
-            <ArrowRight className="w-6 h-6 text-white group-hover:text-[#D4AF37] transition-colors" strokeWidth={1.5} />
-          </button>
-        </div>
+    <div ref={sectionRef} className="w-full">
+      {/* The folder: a new one slides in from the side each time the file changes */}
+      <div className="relative h-[clamp(500px,74svh,700px)] overflow-hidden">
+        <AnimatePresence mode="wait" custom={dir} initial={false}>
+          <motion.div
+            key={index}
+            className="absolute inset-0"
+            custom={dir}
+            variants={{
+              enter: (d: number) => ({ opacity: 0, x: d * 90, rotate: d * 3 }),
+              center: { opacity: 1, x: 0, rotate: 0 },
+              exit: (d: number) => ({ opacity: 0, x: d * -90, rotate: d * -3 }),
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <FrostedFolderLookbook
+              title={`File ${pad(index + 1)}`}
+              subtitle={project.folder.cover}
+              line={project.folder.line}
+              footer={project.folder.footer}
+              wordmark="Zircon"
+              tint={project.folder.tint}
+              background="transparent"
+              sheets={sheets}
+              height="100%"
+              openLabel="Open file"
+              closeLabel="Close file"
+            />
+          </motion.div>
+        </AnimatePresence>
       </div>
 
-      {/* RIGHT COLUMN: Half-Circle Reel */}
-      <div className="w-full md:w-1/2 relative h-[400px] md:h-[600px] mt-8 md:mt-0 flex items-center justify-end md:justify-center pointer-events-none overflow-hidden md:overflow-visible">
+      {/* Caption, controls and project link */}
+      <div className="max-w-3xl mx-auto px-4 md:px-8 mt-2 flex flex-col items-center text-center">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={index}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
+            className="flex flex-col items-center"
+          >
+            <span className={`${spaceGrotesk.className} text-[10px] tracking-[0.3em] uppercase font-semibold mb-3`} style={{ color: project.folder.tint }}>
+              {pad(index + 1)} / {pad(total)} — Project
+            </span>
+            <h3 className={`${cormorant.className} text-3xl md:text-4xl text-white/95 leading-tight mb-3`}>
+              {project.title}
+            </h3>
+            <p className={`${spaceGrotesk.className} text-[#888] text-xs md:text-sm leading-relaxed max-w-xl min-h-[4.5em] line-clamp-4`}>
+              {project.description}
+            </p>
+          </motion.div>
+        </AnimatePresence>
 
-        <motion.div
-          className="absolute right-[-200px] md:right-[-300px] w-[400px] h-[400px] md:w-[700px] md:h-[700px] rounded-full border border-white/[0.02]"
-          animate={{ rotate: activeIndex * theta }}
-          transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-          style={{ originX: 0.5, originY: 0.5 }}
-        >
-          {wheelItems.map((item, i) => {
-            const angle = -i * theta;
-            const isActive = activeWheelIndex === i;
+        <div className="mt-8 flex items-center justify-center gap-3 md:gap-5">
+          <button
+            type="button"
+            onClick={() => go(-1)}
+            aria-label="Previous project"
+            className={`${spaceGrotesk.className} group inline-flex items-center gap-2 h-11 px-4 md:px-5 rounded-full border border-white/15 text-[10px] tracking-[0.2em] uppercase text-white/70 hover:text-white hover:border-white/40 transition-colors`}
+          >
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" strokeWidth={1.5} />
+            <span className="hidden sm:inline">Prev</span>
+          </button>
 
-            return (
-              <motion.div
-                key={i}
-                className="absolute top-1/2 left-1/2 pointer-events-auto cursor-pointer"
+          <a
+            href={project.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${spaceGrotesk.className} inline-flex items-center gap-2 h-11 px-5 md:px-6 rounded-full text-[10px] tracking-[0.2em] uppercase font-semibold text-black transition-[filter] hover:brightness-110`}
+            style={{ background: project.folder.tint, boxShadow: `0 0 28px -6px ${project.folder.tint}` }}
+          >
+            Visit project <ArrowUpRight className="w-3.5 h-3.5" />
+          </a>
+
+          <button
+            type="button"
+            onClick={() => go(1)}
+            aria-label="Next project"
+            className={`${spaceGrotesk.className} group inline-flex items-center gap-2 h-11 px-4 md:px-5 rounded-full border border-white/15 text-[10px] tracking-[0.2em] uppercase text-white/70 hover:text-white hover:border-white/40 transition-colors`}
+          >
+            <span className="hidden sm:inline">Next</span>
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
+          </button>
+        </div>
+
+        {/* File tabs: one notch per project, the open one lit in its folder colour */}
+        <div className="mt-6 flex items-center gap-2" role="tablist" aria-label="Projects">
+          {projects.map((p, i) => (
+            <button
+              key={p.link}
+              type="button"
+              role="tab"
+              aria-selected={i === index}
+              aria-label={p.title}
+              onClick={() => jump(i)}
+              className="h-6 flex items-center"
+            >
+              <span
+                className="block h-[3px] rounded-full transition-all duration-500"
                 style={{
-                  x: "-50%",
-                  y: "-50%",
-                  rotate: angle,
-                  zIndex: isActive ? 50 : 10,
+                  width: i === index ? 28 : 12,
+                  background: i === index ? p.folder.tint : "rgba(255,255,255,0.18)",
                 }}
-                onClick={() => {
-                  // Calculate the shortest path to rotate to the clicked item
-                  let diff = i - activeWheelIndex;
-                  // Handle shortest path wrap around (e.g. clicking 9 when at 0 should subtract 1, not add 9)
-                  if (diff > numWheelItems / 2) diff -= numWheelItems;
-                  if (diff < -numWheelItems / 2) diff += numWheelItems;
-                  setActiveIndex((prev) => prev + diff);
-                }}
-              >
-                <motion.div
-                  className="relative overflow-hidden rounded-xl shadow-2xl border border-white/10 origin-center"
-                  style={{
-                    x: -radius,
-                    width: radius === 180 ? 200 : 300,
-                    height: radius === 180 ? 120 : 170,
-                  }}
-                  animate={{
-                    // Inverse rotation to stay perfectly upright
-                    rotate: - (angle + activeIndex * theta),
-                    scale: isActive ? 1.1 : 0.75,
-                    opacity: isActive ? 1 : 0.6,
-                    filter: isActive ? "grayscale(0%) brightness(1.1)" : "grayscale(100%) brightness(0.5)"
-                  }}
-                  transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <Image
-                    src={item.image}
-                    alt={item.title}
-                    fill
-                    className="object-cover"
-                  />
-                </motion.div>
-              </motion.div>
-            );
-          })}
-        </motion.div>
+              />
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -154,12 +179,10 @@ export default function Works() {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-80px" });
 
-  const topProjects = works.slice(0, 5); // Added 5th dummy project to the slice
-
   return (
     <section ref={ref} id="works" className="py-24 md:py-32 relative">
       <motion.div
-        className="w-full max-w-5xl mx-auto px-4 md:px-8 mb-12 md:mb-16 flex flex-col items-center text-center"
+        className="w-full max-w-5xl mx-auto px-4 md:px-8 mb-4 md:mb-6 flex flex-col items-center text-center"
         initial={{ opacity: 0, y: 20 }}
         animate={isInView ? { opacity: 1, y: 0 } : {}}
         transition={{ duration: 0.8 }}
@@ -182,9 +205,8 @@ export default function Works() {
         </p>
       </motion.div>
 
-      {/* Removed the extra box wrapper, letting it blend seamlessly into the background */}
-      <div className="w-full max-w-[1400px] mx-auto overflow-visible">
-        <WorksCarousel projects={topProjects} />
+      <div className="w-full max-w-[1400px] mx-auto">
+        <FolderShowcase />
       </div>
     </section>
   );
